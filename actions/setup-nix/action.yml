@@ -1,0 +1,42 @@
+name: Setup Nix
+description: Install Determinate Nix with Magic Nix Cache, workflow-scoped eval cache, and optional Cachix.
+
+inputs:
+  cache-scope:
+    description: Eval cache key namespace (defaults to github.workflow to avoid cross-workflow save races).
+    required: false
+    default: ""
+  cachix-name:
+    description: Optional Cachix cache name to configure.
+    required: false
+    default: ""
+  cachix-auth-token:
+    description: Optional Cachix auth token for pushing store paths.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install Nix
+      uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+    - name: Magic Nix Cache
+      uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+      with:
+        use-flakehub: disabled
+        use-gha-cache: enabled
+    - name: Cache Nix eval cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/nix/eval-cache-v*
+        key: nix-eval-v2-${{ inputs.cache-scope || github.workflow }}-${{ runner.os }}-${{ hashFiles('flake.lock') }}-${{ hashFiles('flake.nix', 'network.nix', 'modules/**', 'nix/**') }}
+        restore-keys: |
+          nix-eval-v2-${{ inputs.cache-scope || github.workflow }}-${{ runner.os }}-${{ hashFiles('flake.lock') }}-
+          nix-eval-v2-${{ inputs.cache-scope || github.workflow }}-${{ runner.os }}-
+    - name: Cachix
+      if: inputs.cachix-name != ''
+      uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+      continue-on-error: true
+      with:
+        authToken: ${{ inputs.cachix-auth-token }}
+        name: ${{ inputs.cachix-name }}

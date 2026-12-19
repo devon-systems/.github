@@ -1,0 +1,65 @@
+name: Check relevant paths
+description: Gate GitHub Actions jobs on changed repository paths before installing Nix.
+
+inputs:
+  paths:
+    description: Newline-separated git pathspecs to match against changed files.
+    required: true
+  label:
+    description: Human-readable label for step summary output.
+    required: true
+  skip-reason:
+    description: Reason printed to the step summary when no paths match.
+    required: true
+  check-push:
+    description: Also gate push events against github.event.before.
+    required: false
+    default: "false"
+  list-changed:
+    description: List matched changed files in the step summary.
+    required: false
+    default: "false"
+  force:
+    description: Force the gate open regardless of changed paths.
+    required: false
+    default: "false"
+
+outputs:
+  run:
+    description: "'true' if relevant paths changed or cannot be determined; 'false' otherwise."
+    value: ${{ steps.paths.outputs.run }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check relevant paths
+      id: paths
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        FORCE: ${{ inputs.force }}
+        PATHS: ${{ inputs.paths }}
+        LABEL: ${{ inputs.label }}
+        SKIP_REASON: ${{ inputs.skip-reason }}
+        CHECK_PUSH: ${{ inputs.check-push }}
+        LIST_CHANGED: ${{ inputs.list-changed }}
+      run: |
+        set -euo pipefail
+        args=(
+          --output-key run
+          --label "$LABEL"
+          --skip-reason "$SKIP_REASON"
+        )
+        if [[ "$CHECK_PUSH" == "true" ]]; then
+          args+=(--check-push)
+        fi
+        if [[ "$LIST_CHANGED" == "true" ]]; then
+          args+=(--list-changed)
+        fi
+        pathspecs=()
+        while IFS= read -r line; do
+          [[ -n "$line" ]] && pathspecs+=("$line")
+        done <<< "$PATHS"
+        python3 "$GITHUB_ACTION_PATH/ci-paths.py" "${args[@]}" -- "${pathspecs[@]}"
