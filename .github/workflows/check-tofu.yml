@@ -1,0 +1,96 @@
+name: Reusable check-tofu
+
+"on":
+  workflow_call:
+    inputs:
+      paths:
+        description: Newline-separated pathspecs for ci-paths gating.
+        type: string
+        default: |
+          terraform/
+          flake.nix
+          flake.lock
+          .github/workflows/check-tofu.yml
+      check-push:
+        description: Also gate push events against github.event.before.
+        type: boolean
+        default: true
+      list-changed:
+        description: List matched changed files in the step summary.
+        type: boolean
+        default: true
+      lockfile-readonly:
+        description: Pass -lockfile=readonly to tofu init.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  NIX_CONFIG: |
+    access-tokens = github.com=${{ github.token }}
+    accept-flake-config = true
+    connect-timeout = 5
+    download-buffer-size = 268435456
+    fallback = true
+    http-connections = 64
+    max-substitution-jobs = 32
+
+jobs:
+  changes:
+    name: Detect OpenTofu changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check relevant paths
+        id: filter
+        uses: devon-systems/.github/actions/ci-paths@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        with:
+          paths: ${{ inputs.paths }}
+          label: check-tofu
+          skip-reason: no OpenTofu or flake input changes
+          check-push: ${{ inputs.check-push }}
+          list-changed: ${{ inputs.list-changed }}
+
+  check-tofu:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Setup Nix
+        uses: devon-systems/.github/actions/setup-nix@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+      - name: Cache OpenTofu providers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tofu-plugin-cache
+          key: tofu-plugins-${{ runner.os }}-${{ hashFiles('terraform/providers.tf', 'terraform/.terraform.lock.hcl') }}
+          restore-keys: |
+            tofu-plugins-${{ runner.os }}-
+      - name: Validate OpenTofu configuration
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tofu-plugin-cache
+          LOCKFILE_READONLY: ${{ inputs.lockfile-readonly }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          init_args=(-backend=false -input=false)
+          if [[ "$LOCKFILE_READONLY" == "true" ]]; then
+            init_args+=(-lockfile=readonly)
+          fi
+          nix shell --no-update-lock-file --inputs-from . nixpkgs#opentofu -c bash -euo pipefail -c '
+            tofu -chdir=terraform init "$@"
+            tofu -chdir=terraform fmt -check -recursive
+            tofu -chdir=terraform validate
+          ' -- "${init_args[@]}"

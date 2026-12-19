@@ -1,0 +1,115 @@
+name: Reusable check-nix
+
+"on":
+  workflow_call:
+    inputs:
+      paths:
+        description: Newline-separated pathspecs for ci-paths gating.
+        type: string
+        default: |
+          .
+          :(exclude)*.md
+      skip-reason:
+        description: Reason shown when skipped by ci-paths.
+        type: string
+        default: Markdown changes only
+      cachix-name:
+        description: Optional Cachix cache name.
+        type: string
+        default: ""
+      accept-flake-config:
+        description: Whether to set accept-flake-config = true in NIX_CONFIG.
+        type: boolean
+        default: true
+      build-devshell:
+        description: Also build the default devShell for the current system.
+        type: boolean
+        default: false
+      include-macos:
+        description: Also run flake checks on macos-latest.
+        type: boolean
+        default: false
+    secrets:
+      CACHIX_AUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check-flake:
+    name: check-flake
+    runs-on: ubuntu-latest
+    env:
+      NIX_CONFIG: |
+        access-tokens = github.com=${{ github.token }}
+        accept-flake-config = ${{ inputs.accept-flake-config }}
+        connect-timeout = 5
+        download-buffer-size = 268435456
+        fallback = true
+        http-connections = 64
+        max-substitution-jobs = 32
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check relevant paths
+        id: paths
+        uses: devon-systems/.github/actions/ci-paths@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        with:
+          paths: ${{ inputs.paths }}
+          label: flake checks
+          skip-reason: ${{ inputs.skip-reason }}
+      - name: Setup Nix
+        if: steps.paths.outputs.run == 'true'
+        uses: devon-systems/.github/actions/setup-nix@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        with:
+          cachix-name: ${{ inputs.cachix-name }}
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Check flake evaluation
+        if: steps.paths.outputs.run == 'true'
+        run: nix flake check -L --no-update-lock-file
+      - name: Build devShell
+        if: steps.paths.outputs.run == 'true' && inputs.build-devshell
+        run: nix build --no-update-lock-file ".#devShells.$(nix eval --impure --raw --expr builtins.currentSystem).default"
+
+  check-flake-macos:
+    name: check-flake (macos)
+    if: inputs.include-macos
+    runs-on: macos-latest
+    env:
+      NIX_CONFIG: |
+        access-tokens = github.com=${{ github.token }}
+        accept-flake-config = ${{ inputs.accept-flake-config }}
+        connect-timeout = 5
+        download-buffer-size = 268435456
+        fallback = true
+        http-connections = 64
+        max-substitution-jobs = 32
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check relevant paths
+        id: paths
+        uses: devon-systems/.github/actions/ci-paths@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        with:
+          paths: ${{ inputs.paths }}
+          label: flake checks
+          skip-reason: ${{ inputs.skip-reason }}
+      - name: Setup Nix
+        if: steps.paths.outputs.run == 'true'
+        uses: devon-systems/.github/actions/setup-nix@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        with:
+          cachix-name: ${{ inputs.cachix-name }}
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Check flake evaluation
+        if: steps.paths.outputs.run == 'true'
+        run: nix flake check -L --no-update-lock-file
+      - name: Build devShell
+        if: steps.paths.outputs.run == 'true' && inputs.build-devshell
+        run: nix build --no-update-lock-file ".#devShells.$(nix eval --impure --raw --expr builtins.currentSystem).default"

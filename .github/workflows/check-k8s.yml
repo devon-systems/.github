@@ -1,0 +1,74 @@
+name: Reusable check-k8s
+
+"on":
+  workflow_call:
+    inputs:
+      paths:
+        description: Newline-separated pathspecs for ci-paths gating.
+        type: string
+        default: |
+          k8s/
+          flake.nix
+          flake.lock
+          nix/check-k8s.nix
+          .github/workflows/check-k8s.yml
+      cachix-name:
+        description: Optional Cachix cache name.
+        type: string
+        default: alyraffauf
+    secrets:
+      CACHIX_AUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  NIX_CONFIG: |
+    access-tokens = github.com=${{ github.token }}
+    accept-flake-config = true
+    connect-timeout = 5
+    download-buffer-size = 268435456
+    fallback = true
+    http-connections = 64
+    max-substitution-jobs = 32
+
+jobs:
+  changes:
+    name: Detect Kubernetes changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check relevant paths
+        id: filter
+        uses: devon-systems/.github/actions/ci-paths@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        with:
+          paths: ${{ inputs.paths }}
+          label: check-k8s
+          skip-reason: no Kubernetes or flake input changes
+          check-push: "true"
+          list-changed: "true"
+
+  check-k8s:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Setup Nix
+        uses: devon-systems/.github/actions/setup-nix@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        with:
+          cachix-name: ${{ inputs.cachix-name }}
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Render and validate Kubernetes resources
+        run: nix run --no-update-lock-file .#check-k8s
