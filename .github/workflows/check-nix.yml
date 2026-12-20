@@ -21,6 +21,10 @@ name: Reusable check-nix
         description: Whether to set accept-flake-config = true in NIX_CONFIG.
         type: boolean
         default: true
+      allow-ifd:
+        description: Whether to permit import-from-derivation during flake checks.
+        type: boolean
+        default: false
       build-devshell:
         description: Also build the default devShell for the current system.
         type: boolean
@@ -44,6 +48,7 @@ jobs:
       NIX_CONFIG: |
         access-tokens = github.com=${{ github.token }}
         accept-flake-config = ${{ inputs.accept-flake-config }}
+        allow-import-from-derivation = ${{ inputs.allow-ifd }}
         connect-timeout = 5
         download-buffer-size = 268435456
         fallback = true
@@ -83,6 +88,7 @@ jobs:
       NIX_CONFIG: |
         access-tokens = github.com=${{ github.token }}
         accept-flake-config = ${{ inputs.accept-flake-config }}
+        allow-import-from-derivation = ${{ inputs.allow-ifd }}
         connect-timeout = 5
         download-buffer-size = 268435456
         fallback = true
