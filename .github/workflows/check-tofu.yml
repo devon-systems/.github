@@ -51,7 +51,7 @@ jobs:
           persist-credentials: false
       - name: Check relevant paths
         id: filter
-        uses: devon-systems/.github/actions/ci-paths@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        uses: devon-systems/.github/actions/ci-paths@c3b35736ec820882720331901c344f951054ca68
         with:
           paths: ${{ inputs.paths }}
           label: check-tofu
@@ -70,7 +70,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Setup Nix
-        uses: devon-systems/.github/actions/setup-nix@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        uses: devon-systems/.github/actions/setup-nix@c3b35736ec820882720331901c344f951054ca68
       - name: Cache OpenTofu providers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

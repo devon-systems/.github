@@ -57,14 +57,14 @@ jobs:
           persist-credentials: false
       - name: Check relevant paths
         id: paths
-        uses: devon-systems/.github/actions/ci-paths@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        uses: devon-systems/.github/actions/ci-paths@c3b35736ec820882720331901c344f951054ca68
         with:
           paths: ${{ inputs.paths }}
           label: flake checks
           skip-reason: ${{ inputs.skip-reason }}
       - name: Setup Nix
         if: steps.paths.outputs.run == 'true'
-        uses: devon-systems/.github/actions/setup-nix@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        uses: devon-systems/.github/actions/setup-nix@c3b35736ec820882720331901c344f951054ca68
         with:
           cachix-name: ${{ inputs.cachix-name }}
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -96,14 +96,14 @@ jobs:
           persist-credentials: false
       - name: Check relevant paths
         id: paths
-        uses: devon-systems/.github/actions/ci-paths@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        uses: devon-systems/.github/actions/ci-paths@c3b35736ec820882720331901c344f951054ca68
         with:
           paths: ${{ inputs.paths }}
           label: flake checks
           skip-reason: ${{ inputs.skip-reason }}
       - name: Setup Nix
         if: steps.paths.outputs.run == 'true'
-        uses: devon-systems/.github/actions/setup-nix@efcc1bc66eab33f22725fac3ddb93a4df0b039e0
+        uses: devon-systems/.github/actions/setup-nix@c3b35736ec820882720331901c344f951054ca68
         with:
           cachix-name: ${{ inputs.cachix-name }}
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
